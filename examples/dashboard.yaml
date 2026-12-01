@@ -1,0 +1,39 @@
+# Minimal: everything is auto-detected from the sunpower_reserve_local integration
+type: custom:sunpower-scene-card
+name: HOME
+---
+# Full example
+type: custom:sunpower-scene-card
+name: HOME
+language: auto            # it | en (default: Home Assistant language)
+theme: default            # default | contrast | soft
+sky: auto                 # auto | day | night
+transparent: false
+show_forecast_panel: true
+show_night_panel: true
+show_recap_panel: true
+show_chips: true
+show_waste: true
+show_weather: true
+show_moon: true
+threshold_pv: 20          # W below which a flow is considered idle
+threshold_house: 20
+threshold_battery: 20
+threshold_grid: 3
+invert_grid: false
+invert_battery: false
+scene_scale_x: 1          # 0.6 - 1.8
+max_height: none          # any CSS value, e.g. 70vh
+animate_flows: true
+flow_speed: 1
+# Optional manual overrides (anything left out is auto-detected)
+entities:
+  soc: sensor.sunpower_reserve_battery_soc
+  weather: weather.home
+# Waste collection (optional; auto-detected from Waste Collection Schedule)
+waste_calendar: calendar.waste_collection_schedule_my_calendar
+waste_bins:
+  - entity: sensor.waste_collection_schedule_paper
+    name: Paper
+    icon: paper           # paper|packaging|diapers|general|clothes|organic|grass|glass
+    color: "#d6b64c"
