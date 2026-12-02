@@ -16,6 +16,7 @@ show_chips: true
 show_waste: true
 show_weather: true
 show_moon: true
+moon_mode: arc           # arc (scenic, left to right) | real (real position)
 threshold_pv: 20          # W below which a flow is considered idle
 threshold_house: 20
 threshold_battery: 20

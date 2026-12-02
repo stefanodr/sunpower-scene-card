@@ -75,6 +75,7 @@ Expected sign convention: **grid negative = export**, **battery negative = charg
 | `sky` | `auto` | `auto` (follows the sun), `day`, `night` |
 | `show_forecast_panel`, `show_night_panel`, `show_recap_panel` | `true` | Bottom report panels |
 | `show_chips`, `show_waste`, `show_weather`, `show_moon` | `true` | Summary bar, bins, weather effects, moon |
+| `moon_mode` | `arc` | `arc` (scenic, left to right) or `real` (real position) |
 | `threshold_pv`, `threshold_house`, `threshold_battery`, `threshold_grid` | 20, 20, 20, 3 | Power (W) below which a flow is idle |
 | `invert_grid`, `invert_battery` | `false` | Flip the sign convention |
 | `entities` | auto | Manual override of any sensor |
@@ -97,7 +98,14 @@ waste_bins:
 
 ### Moon
 
-The moon is drawn at night only, with its **real phase** (crescent, quarter, gibbous, full; waxing or waning, mirrored in the southern hemisphere). Since the scene is a representation, it is shown even when it is below the horizon (then it sits low in the sky). Its position and phase are computed from your Home Assistant latitude and longitude (standard astronomical formulas, as in SunCalc; accuracy about 1°). To use your own sensors for the position, set `moon_alt` and `moon_az` in `entities`; the phase is always computed. Turn it off with `show_moon: false`.
+The moon is drawn at night only, with its **real phase** (crescent, quarter, gibbous, full; waxing or waning, mirrored in the southern hemisphere). Turn it off with `show_moon: false`. Its path is chosen with `moon_mode`:
+
+| `moon_mode` | Behaviour |
+|---|---|
+| `arc` (default) | Scenic arc like the sun: it waits low on the left before rising, crosses the sky at its highest point and sets on the right. Driven by the real moon hour angle, so the timing is right, and it is always visible at night. |
+| `real` | Real azimuth and altitude (computed from your Home Assistant latitude and longitude, or from your own `moon_alt` / `moon_az` sensors in `entities`). Below the horizon it is drawn low in the sky. |
+
+The phase and the position are computed from your location with standard astronomical formulas (as in SunCalc; accuracy about 1°).
 
 ## Troubleshooting
 

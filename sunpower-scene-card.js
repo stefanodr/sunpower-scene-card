@@ -5,7 +5,7 @@
  * Moon position uses standard astronomical formulas (as in SunCalc, BSD-2).
  * License: MIT
  */
-const CARD_VERSION = '1.0.1';
+const CARD_VERSION = '1.1.0';
 const CARD_TAG = 'sunpower-scene-card';
 
 /* ---------- translations ---------- */
@@ -34,7 +34,7 @@ const I18N = {
     e_name:'Nome della casa', e_language:'Lingua', e_lang_auto:'Automatica (da Home Assistant)', e_theme:'Tema colori', e_sky:'Cielo', e_sky_auto:'Automatico (sole)', e_sky_day:'Sempre giorno', e_sky_night:'Sempre notte',
     e_theme_default:'Predefinito', e_theme_contrast:'Alto contrasto', e_theme_soft:'Morbido',
     e_show_forecast:'Pannello «Previsione di oggi»', e_show_night:'Pannello «Autonomia stanotte»', e_show_recap:'Pannello «Bilancio di oggi»', e_show_chips:'Barra riepilogo in basso',
-    e_show_waste:'Raccolta rifiuti', e_show_weather:'Effetti meteo (nuvole, pioggia)', e_show_moon:'Luna',
+    e_show_waste:'Raccolta rifiuti', e_show_weather:'Effetti meteo (nuvole, pioggia)', e_show_moon:'Luna', e_moon_mode:'Percorso della luna', e_moon_arc:'Arco scenografico (da sinistra a destra)', e_moon_real:'Posizione reale',
     e_th_pv:'Soglia fotovoltaico (W)', e_th_house:'Soglia consumo casa (W)', e_th_batt:'Soglia batteria (W)', e_th_grid:'Soglia rete (W)',
     e_inv_grid:'Inverti segno della rete', e_inv_batt:'Inverti segno della batteria',
     e_waste_cal:'Calendario raccolta (opzionale)', e_waste_found:'Contenitori rilevati: ', e_waste_hint:'Per personalizzare nomi, icone e colori usa lo YAML (chiave waste_bins). Vedi il README.',
@@ -72,7 +72,7 @@ const I18N = {
     e_name:'House name', e_language:'Language', e_lang_auto:'Automatic (from Home Assistant)', e_theme:'Color theme', e_sky:'Sky', e_sky_auto:'Automatic (sun)', e_sky_day:'Always day', e_sky_night:'Always night',
     e_theme_default:'Default', e_theme_contrast:'High contrast', e_theme_soft:'Soft',
     e_show_forecast:'"Today\'s forecast" panel', e_show_night:'"Tonight autonomy" panel', e_show_recap:'"Today\'s balance" panel', e_show_chips:'Summary bar at the bottom',
-    e_show_waste:'Waste collection', e_show_weather:'Weather effects (clouds, rain)', e_show_moon:'Moon',
+    e_show_waste:'Waste collection', e_show_weather:'Weather effects (clouds, rain)', e_show_moon:'Moon', e_moon_mode:'Moon path', e_moon_arc:'Scenic arc (left to right)', e_moon_real:'Real position',
     e_th_pv:'Solar threshold (W)', e_th_house:'Home load threshold (W)', e_th_batt:'Battery threshold (W)', e_th_grid:'Grid threshold (W)',
     e_inv_grid:'Invert grid sign', e_inv_batt:'Invert battery sign',
     e_waste_cal:'Collection calendar (optional)', e_waste_found:'Bins detected: ', e_waste_hint:'To customise names, icons and colors use YAML (waste_bins key). See the README.',
@@ -199,7 +199,7 @@ function moonPosition(date, lat, lng) {
   const phiS = Math.acos(Math.sin(sDec) * Math.sin(dec) + Math.cos(sDec) * Math.cos(dec) * Math.cos(sRa - ra));
   const inc = Math.atan2(sDist * Math.sin(phiS), dist - sDist * Math.cos(phiS));
   const ang = Math.atan2(Math.cos(sDec) * Math.sin(sRa - ra), Math.sin(sDec) * Math.cos(dec) - Math.cos(sDec) * Math.sin(dec) * Math.cos(sRa - ra));
-  return {alt: h / rad, az: (az / rad + 180 + 360) % 360, fraction: (1 + Math.cos(inc)) / 2, waxing: ang < 0, south: lat < 0};
+  return {alt: h / rad, az: (az / rad + 180 + 360) % 360, ha: Math.atan2(Math.sin(H), Math.cos(H)), fraction: (1 + Math.cos(inc)) / 2, waxing: ang < 0, south: lat < 0};
 }
 
 /* ---------- colors, themes, defaults ---------- */
@@ -356,14 +356,22 @@ function buildScene(ctx) {
   const mapX = (az) => 35 + clamp((az - 45) / 270, 0, 1) * 930;
   const mapY = (alt) => 292 - clamp(Number.isFinite(alt) ? alt : 0, -6, 75) * 2.8;
   const sunX = mapX(sunAz), sunY = mapY(sunAlt);
-  let moonX = mapX(moonAz), moonY = mapY(moonAlt);
-  // below the horizon the moon is still drawn (it is a representation): keep it in the sky, away from the house
-  if (moonAlt < 12) moonY = mapY(22);
-  // keep it clear of the info boxes at the top
-  [[25,305,0,165],[360,640,0,175],[755,945,60,170]].forEach((bx) => {
-    if (moonX > bx[0] && moonX < bx[1] && moonY > bx[2] - 24 && moonY < bx[3] + 24) moonY = bx[3] + 28;
-  });
-  if (moonX > 340 && moonX < 660 && moonY > 150) moonX = moonX < 500 ? 335 : 665;
+  let moonX, moonY;
+  if (cfg.moon_mode === 'real') {
+    // real position; below the horizon it is still drawn (it is a representation): keep it in the sky, away from the house
+    moonX = mapX(moonAz); moonY = mapY(moonAlt);
+    if (moonAlt < 12) moonY = mapY(22);
+    [[25,305,0,165],[360,640,0,175],[755,945,60,170]].forEach((bx) => {
+      if (moonX > bx[0] && moonX < bx[1] && moonY > bx[2] - 24 && moonY < bx[3] + 24) moonY = bx[3] + 28;
+    });
+    if (moonX > 340 && moonX < 660 && moonY > 150) moonX = moonX < 500 ? 335 : 665;
+  } else {
+    // scenic arc, like the sun: rises on the left, crosses the sky at its transit and sets on the right.
+    // Driven by the moon's hour angle (0 = highest point); before rising it waits low on the left, after setting low on the right.
+    const hh = clamp(ctx.moon.ha, -Math.PI / 2, Math.PI / 2);
+    moonX = 500 + (hh / (Math.PI / 2)) * 465;
+    moonY = mapY(8 + 52 * Math.cos(hh));
+  }
   const moonPhase = (cx, cy, r) => {
     const m = ctx.moon, f = Math.max(0, Math.min(1, m.fraction));
     const litRight = m.waxing !== !!m.south;
@@ -702,6 +710,7 @@ class SunPowerSceneCardEditor extends HTMLElement {
         '<label>' + t('e_name') + '<input data-text="name" value="' + esc(c.name) + '"></label>' +
         select('language', t('e_language'), [['', t('e_lang_auto')], ['it', 'Italiano'], ['en', 'English']], '') +
         select('theme', t('e_theme'), [['default', t('e_theme_default')], ['contrast', t('e_theme_contrast')], ['soft', t('e_theme_soft')]], 'default') +
+        select('moon_mode', t('e_moon_mode'), [['arc', t('e_moon_arc')], ['real', t('e_moon_real')]], 'arc') +
         select('sky', t('e_sky'), [['auto', t('e_sky_auto')], ['day', t('e_sky_day')], ['night', t('e_sky_night')]], 'auto') +
         check('show_forecast_panel', t('e_show_forecast')) + check('show_night_panel', t('e_show_night')) + check('show_recap_panel', t('e_show_recap')) +
         check('show_chips', t('e_show_chips')) + check('show_waste', t('e_show_waste')) + check('show_weather', t('e_show_weather')) + check('show_moon', t('e_show_moon')) +

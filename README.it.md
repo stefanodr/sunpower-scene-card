@@ -75,6 +75,7 @@ Convenzione dei segni attesa: **rete negativa = immissione**, **batteria negativ
 | `sky` | `auto` | `auto` (segue il sole), `day`, `night` |
 | `show_forecast_panel`, `show_night_panel`, `show_recap_panel` | `true` | Pannelli di report in basso |
 | `show_chips`, `show_waste`, `show_weather`, `show_moon` | `true` | Barra riepilogo, bidoni, effetti meteo, luna |
+| `moon_mode` | `arc` | `arc` (scenografico, da sinistra a destra) o `real` (posizione reale) |
 | `threshold_pv`, `threshold_house`, `threshold_battery`, `threshold_grid` | 20, 20, 20, 3 | Potenza (W) sotto cui il flusso è fermo |
 | `invert_grid`, `invert_battery` | `false` | Inverte la convenzione dei segni |
 | `entities` | auto | Sostituzione manuale di qualsiasi sensore |
@@ -97,7 +98,14 @@ waste_bins:
 
 ### Luna
 
-La luna è disegnata solo di notte, con la sua **fase reale** (spicchio, quarto, gibbosa, piena; crescente o calante, specchiata nell'emisfero sud). Poiché la scena è una rappresentazione, compare anche quando è sotto l'orizzonte (in quel caso resta bassa nel cielo). Posizione e fase sono calcolate da latitudine e longitudine di Home Assistant (formule astronomiche standard, come in SunCalc; precisione circa 1°). Per usare i tuoi sensori per la posizione imposta `moon_alt` e `moon_az` in `entities`; la fase è sempre calcolata. Si disattiva con `show_moon: false`.
+La luna è disegnata solo di notte, con la sua **fase reale** (spicchio, quarto, gibbosa, piena; crescente o calante, specchiata nell'emisfero sud). Si disattiva con `show_moon: false`. Il percorso si sceglie con `moon_mode`:
+
+| `moon_mode` | Comportamento |
+|---|---|
+| `arc` (predefinito) | Arco scenografico come il sole: aspetta bassa a sinistra prima di sorgere, attraversa il cielo nel punto più alto e tramonta a destra. È guidato dall'angolo orario reale della luna, quindi i tempi sono giusti, ed è sempre visibile di notte. |
+| `real` | Azimut e altezza reali (calcolati da latitudine e longitudine di Home Assistant, oppure dai tuoi sensori `moon_alt` / `moon_az` in `entities`). Sotto l'orizzonte è disegnata bassa nel cielo. |
+
+Fase e posizione sono calcolate dalla tua posizione con formule astronomiche standard (come in SunCalc; precisione circa 1°).
 
 ## Risoluzione dei problemi
 
