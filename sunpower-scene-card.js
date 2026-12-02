@@ -5,7 +5,7 @@
  * Moon position uses standard astronomical formulas (as in SunCalc, BSD-2).
  * License: MIT
  */
-const CARD_VERSION = '1.0.0';
+const CARD_VERSION = '1.0.1';
 const CARD_TAG = 'sunpower-scene-card';
 
 /* ---------- translations ---------- */
@@ -191,7 +191,15 @@ function moonPosition(date, lat, lng) {
   let h = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
   h += rad * 0.017 / Math.tan(h + rad * 10.26 / (h + rad * 5.10)); // atmospheric refraction
   const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi));
-  return {alt: h / rad, az: (az / rad + 180 + 360) % 360};
+  // illumination (fraction of the disc that is lit) and waxing / waning
+  const sM = rad * (357.5291 + 0.98560028 * d), sC = rad * (1.9148 * Math.sin(sM) + 0.02 * Math.sin(2 * sM) + 0.0003 * Math.sin(3 * sM));
+  const sL = sM + sC + rad * 102.9372 + Math.PI;
+  const sDec = Math.asin(Math.sin(sL) * Math.sin(e)), sRa = Math.atan2(Math.sin(sL) * Math.cos(e), Math.cos(sL));
+  const dist = 385001 - 20905 * Math.cos(M), sDist = 149598000;
+  const phiS = Math.acos(Math.sin(sDec) * Math.sin(dec) + Math.cos(sDec) * Math.cos(dec) * Math.cos(sRa - ra));
+  const inc = Math.atan2(sDist * Math.sin(phiS), dist - sDist * Math.cos(phiS));
+  const ang = Math.atan2(Math.cos(sDec) * Math.sin(sRa - ra), Math.sin(sDec) * Math.cos(dec) - Math.cos(sDec) * Math.sin(dec) * Math.cos(sRa - ra));
+  return {alt: h / rad, az: (az / rad + 180 + 360) % 360, fraction: (1 + Math.cos(inc)) / 2, waxing: ang < 0, south: lat < 0};
 }
 
 /* ---------- colors, themes, defaults ---------- */
@@ -348,9 +356,30 @@ function buildScene(ctx) {
   const mapX = (az) => 35 + clamp((az - 45) / 270, 0, 1) * 930;
   const mapY = (alt) => 292 - clamp(Number.isFinite(alt) ? alt : 0, -6, 75) * 2.8;
   const sunX = mapX(sunAz), sunY = mapY(sunAlt);
-  const moonX = mapX(moonAz), moonY = mapY(moonAlt);
-  const showSun = !night && sunAlt > -6;
-  const showMoon = cfg.show_moon !== false && night && moonAlt > -6;
+  let moonX = mapX(moonAz), moonY = mapY(moonAlt);
+  // below the horizon the moon is still drawn (it is a representation): keep it in the sky, away from the house
+  if (moonAlt < 12) moonY = mapY(22);
+  // keep it clear of the info boxes at the top
+  [[25,305,0,165],[360,640,0,175],[755,945,60,170]].forEach((bx) => {
+    if (moonX > bx[0] && moonX < bx[1] && moonY > bx[2] - 24 && moonY < bx[3] + 24) moonY = bx[3] + 28;
+  });
+  if (moonX > 340 && moonX < 660 && moonY > 150) moonX = moonX < 500 ? 335 : 665;
+  const moonPhase = (cx, cy, r) => {
+    const m = ctx.moon, f = Math.max(0, Math.min(1, m.fraction));
+    const litRight = m.waxing !== !!m.south;
+    const rx = r * Math.abs(1 - 2 * f);
+    let lit = '';
+    if (f > 0.02) {
+      const top = (cx) + ' ' + (cy - r), bottom = (cx) + ' ' + (cy + r), gibbous = f > 0.5;
+      lit = litRight
+        ? 'M ' + top + ' A ' + r + ' ' + r + ' 0 0 1 ' + bottom + ' A ' + rx.toFixed(2) + ' ' + r + ' 0 0 ' + (gibbous ? 1 : 0) + ' ' + top + ' Z'
+        : 'M ' + top + ' A ' + r + ' ' + r + ' 0 0 0 ' + bottom + ' A ' + rx.toFixed(2) + ' ' + r + ' 0 0 ' + (gibbous ? 0 : 1) + ' ' + top + ' Z';
+    }
+    return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#26324d" stroke="rgba(245,240,216,0.35)" stroke-width="1"/>' +
+      (lit ? '<path d="' + lit + '" fill="#f5f0d8"/>' : '');
+  };
+  const showSun = !night && sunAlt > -6 && !['rainy','pouring','lightning-rainy','lightning','hail','snowy','snowy-rainy'].includes(condition);
+  const showMoon = cfg.show_moon !== false && night;
   const glowR = 30 + clamp(pv, 0, 5000) / 5000 * 40;
   const isRain = ['rainy','pouring','lightning-rainy','hail','snowy-rainy'].includes(condition);
   const isSnow = condition === 'snowy' || condition === 'snowy-rainy';
@@ -360,7 +389,7 @@ function buildScene(ctx) {
 
   const celestial =
     (showSun ? '<circle cx="' + sunX + '" cy="' + sunY + '" r="' + (glowR + 24) + '" fill="url(#sunglow)"/><circle cx="' + sunX + '" cy="' + sunY + '" r="24" fill="#ffd54a"/>' : '') +
-    (showMoon ? '<circle cx="' + moonX + '" cy="' + moonY + '" r="24" fill="#f5f0d8"/><circle cx="' + (moonX+9) + '" cy="' + (moonY-5) + '" r="20" fill="' + sky[0] + '"/>' : '');
+    (showMoon ? moonPhase(moonX, moonY, 24) : '');
   const cloudFill = night ? '#a9b8cf' : '#ffffff';
   const clouds = clouded
     ? '<g fill="' + cloudFill + '" opacity="' + cloudOpacity + '">' +
@@ -369,11 +398,11 @@ function buildScene(ctx) {
       (cloudCover > 72 ? '<g class="cloud3"><ellipse cx="500" cy="60" rx="40" ry="12"/><ellipse cx="524" cy="51" rx="24" ry="13"/></g>' : '') + '</g>'
     : '';
   const precipitation = isRain || isSnow
-    ? Array.from({length:8}, (_,i) => {
-        const x = 250 + ((i*61)%500), y = 142 + ((i*29)%38);
+    ? Array.from({length:22}, (_,i) => {
+        const x = 40 + ((i*43)%920), y = 70 + ((i*37)%220);
         const delay = ((Date.now()/1000 + i*0.19)%1.25).toFixed(2);
         return isSnow
-          ? '<circle class="snow" cx="' + x + '" cy="' + y + '" r="2" fill="#fff" style="animation-delay:-' + delay + 's"/>'
+          ? '<circle class="snow" cx="' + x + '" cy="' + y + '" r="2.6" fill="#fff" style="animation-delay:-' + delay + 's"/>'
           : '<path class="rain" d="M ' + x + ' ' + y + ' l -5 13" stroke="#bce7ff" stroke-width="2" stroke-linecap="round" style="animation-delay:-' + delay + 's"/>';
       }).join('')
     : '';
