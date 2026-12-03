@@ -5,7 +5,7 @@
  * Moon position uses standard astronomical formulas (as in SunCalc, BSD-2).
  * License: MIT
  */
-const CARD_VERSION = '1.1.0';
+const CARD_VERSION = '1.1.1';
 const CARD_TAG = 'sunpower-scene-card';
 
 /* ---------- translations ---------- */
@@ -367,9 +367,10 @@ function buildScene(ctx) {
     if (moonX > 340 && moonX < 660 && moonY > 150) moonX = moonX < 500 ? 335 : 665;
   } else {
     // scenic arc, like the sun: rises on the left, crosses the sky at its transit and sets on the right.
-    // Driven by the moon's hour angle (0 = highest point); before rising it waits low on the left, after setting low on the right.
-    const hh = clamp(ctx.moon.ha, -Math.PI / 2, Math.PI / 2);
-    moonX = 500 + (hh / (Math.PI / 2)) * 465;
+    // Driven by the moon's hour angle (0 = highest point), so it moves continuously all night at the real speed,
+    // also before rising (low on the left side) and after setting (low on the right side).
+    const ha = ctx.moon.ha, hh = clamp(ha, -Math.PI / 2, Math.PI / 2);
+    moonX = 500 + (ha / Math.PI) * 465;
     moonY = mapY(8 + 52 * Math.cos(hh));
   }
   const moonPhase = (cx, cy, r) => {

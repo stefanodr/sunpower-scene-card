@@ -102,7 +102,7 @@ La luna è disegnata solo di notte, con la sua **fase reale** (spicchio, quarto,
 
 | `moon_mode` | Comportamento |
 |---|---|
-| `arc` (predefinito) | Arco scenografico come il sole: aspetta bassa a sinistra prima di sorgere, attraversa il cielo nel punto più alto e tramonta a destra. È guidato dall'angolo orario reale della luna, quindi i tempi sono giusti, ed è sempre visibile di notte. |
+| `arc` (predefinito) | Arco scenografico come il sole: sorge a sinistra, attraversa il cielo nel punto più alto e tramonta a destra. È guidato dall'angolo orario reale della luna, quindi si muove tutta la notte alla velocità reale e i tempi sono giusti; prima del sorgere e dopo il tramonto continua a spostarsi bassa nel cielo. È sempre visibile di notte. |
 | `real` | Azimut e altezza reali (calcolati da latitudine e longitudine di Home Assistant, oppure dai tuoi sensori `moon_alt` / `moon_az` in `entities`). Sotto l'orizzonte è disegnata bassa nel cielo. |
 
 Fase e posizione sono calcolate dalla tua posizione con formule astronomiche standard (come in SunCalc; precisione circa 1°).
