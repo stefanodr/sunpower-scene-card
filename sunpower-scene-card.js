@@ -5,7 +5,7 @@
  * Moon position uses standard astronomical formulas (as in SunCalc, BSD-2).
  * License: MIT
  */
-const CARD_VERSION = '1.1.1';
+const CARD_VERSION = '1.1.2';
 const CARD_TAG = 'sunpower-scene-card';
 
 /* ---------- translations ---------- */
@@ -199,7 +199,12 @@ function moonPosition(date, lat, lng) {
   const phiS = Math.acos(Math.sin(sDec) * Math.sin(dec) + Math.cos(sDec) * Math.cos(dec) * Math.cos(sRa - ra));
   const inc = Math.atan2(sDist * Math.sin(phiS), dist - sDist * Math.cos(phiS));
   const ang = Math.atan2(Math.cos(sDec) * Math.sin(sRa - ra), Math.sin(sDec) * Math.cos(dec) - Math.cos(sDec) * Math.sin(dec) * Math.cos(sRa - ra));
-  return {alt: h / rad, az: (az / rad + 180 + 360) % 360, ha: Math.atan2(Math.sin(H), Math.cos(H)), fraction: (1 + Math.cos(inc)) / 2, waxing: ang < 0, south: lat < 0};
+  // night progress (0 = dusk, 1 = dawn) from the sun's hour angle: drives the scenic arc left -> right
+  const sH = rad * (280.16 + 360.9856235 * d) + rad * lng - sRa, sHa = Math.atan2(Math.sin(sH), Math.cos(sH));
+  const cosH0 = Math.max(-1, Math.min(1, (Math.sin(rad * -4) - Math.sin(phi) * Math.sin(sDec)) / (Math.cos(phi) * Math.cos(sDec)))), h0 = Math.acos(cosH0);
+  let nh = sHa; if (nh < 0) nh += 2 * Math.PI;
+  const night = Math.max(0, Math.min(1, (nh - h0) / (2 * Math.PI - 2 * h0)));
+  return {alt: h / rad, az: (az / rad + 180 + 360) % 360, ha: Math.atan2(Math.sin(H), Math.cos(H)), night, fraction: (1 + Math.cos(inc)) / 2, waxing: ang < 0, south: lat < 0};
 }
 
 /* ---------- colors, themes, defaults ---------- */
@@ -366,12 +371,11 @@ function buildScene(ctx) {
     });
     if (moonX > 340 && moonX < 660 && moonY > 150) moonX = moonX < 500 ? 335 : 665;
   } else {
-    // scenic arc, like the sun: rises on the left, crosses the sky at its transit and sets on the right.
-    // Driven by the moon's hour angle (0 = highest point), so it moves continuously all night at the real speed,
-    // also before rising (low on the left side) and after setting (low on the right side).
-    const ha = ctx.moon.ha, hh = clamp(ha, -Math.PI / 2, Math.PI / 2);
-    moonX = 500 + (ha / Math.PI) * 465;
-    moonY = mapY(8 + 52 * Math.cos(hh));
+    // scenic arc, like the sun: appears low on the left at dusk, is highest at midnight and sets on the right at dawn.
+    // Driven by the night progress (sun hour angle), so it always travels left -> right whatever the real moon does.
+    const np = ctx.moon.night;
+    moonX = 70 + np * 860;
+    moonY = mapY(8 + 52 * Math.sin(np * Math.PI));
   }
   const moonPhase = (cx, cy, r) => {
     const m = ctx.moon, f = Math.max(0, Math.min(1, m.fraction));

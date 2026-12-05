@@ -102,7 +102,7 @@ The moon is drawn at night only, with its **real phase** (crescent, quarter, gib
 
 | `moon_mode` | Behaviour |
 |---|---|
-| `arc` (default) | Scenic arc like the sun: it rises on the left, crosses the sky at its highest point and sets on the right. Driven by the real moon hour angle, so it moves all night at the real speed and the timing is right; before rising and after setting it keeps moving low in the sky. It is always visible at night. |
+| `arc` (default) | Scenic arc like the sun: over the night it travels from left (dusk, low) to right (dawn, low), highest at midnight. It follows the night progress, not the real moon, so it always moves left to right; the phase shown is the real one. It is always visible at night. |
 | `real` | Real azimuth and altitude (computed from your Home Assistant latitude and longitude, or from your own `moon_alt` / `moon_az` sensors in `entities`). Below the horizon it is drawn low in the sky. |
 
 The phase and the position are computed from your location with standard astronomical formulas (as in SunCalc; accuracy about 1°).
